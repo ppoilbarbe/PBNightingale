@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `make run` and `make test` accept `SYSTEM_GPG=1` to use the system's gpg
   instead of the newer one from the pixi environment; **CI** runs the GPG
   backend tests that way too.
+- GitHub issue forms for bug reports and feature requests: required fields
+  (including the GnuPG version), affected area, `--debug` log, and a
+  reminder never to paste private keys or passphrases. Blank issues are
+  disabled and the chooser links to the user manual.
 
 ### Fixed
 

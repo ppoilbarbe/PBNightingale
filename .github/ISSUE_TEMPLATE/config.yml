@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 User manual
+    url: https://pbnightingale.readthedocs.io/en/latest/
+    about: Read the documentation before opening an issue.
