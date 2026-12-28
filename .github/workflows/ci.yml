@@ -44,6 +44,28 @@ jobs:
           files: coverage.xml
           fail_ci_if_error: true
 
+  # ── Backend tests with the distribution's gpg ────────────────────────────────
+  # The pixi env ships a newer gpg than most distributions, while the packaged
+  # application uses whatever gpg the user has: this catches gpg options or
+  # behaviors older versions don't have.
+  test-system-gpg:
+    name: Backend tests / system gpg
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up pixi environment
+        uses: prefix-dev/setup-pixi@v0.10.0
+        with:
+          pixi-version: latest
+          cache: true
+
+      - name: Run GPG backend tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        # --no-cov: a partial run can't reach the coverage threshold.
+        run: make test SYSTEM_GPG=1 ARGS="--no-cov tests/test_gpg_backend.py"
+
   # ── Pre-commit hooks ─────────────────────────────────────────────────────────
   hooks:
     name: Pre-commit hooks
@@ -93,7 +115,7 @@ jobs:
   # ── Build executables ────────────────────────────────────────────────────────
   build:
     name: Build / ${{ matrix.os }}
-    needs: [test, hooks]
+    needs: [test, test-system-gpg, hooks]
     strategy:
       fail-fast: false
       matrix:

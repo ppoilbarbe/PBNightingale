@@ -81,6 +81,11 @@ make install   # register pre-commit hooks (editable install already done by `ma
 Every target accepts `NOCONDA=1` to bypass the pixi wrapper and use whatever
 `python`/`pytest`/`ruff` are already on `PATH` (e.g. `make test NOCONDA=1`).
 
+`make run` and `make test` also accept `SYSTEM_GPG=1`, to use the system's
+gpg instead of the newer one in the pixi environment — the packaged
+application always uses the former. CI runs the backend tests that way too
+(`test-system-gpg` job).
+
 ## Daily workflow
 
 ```bash

@@ -4,6 +4,21 @@ CONDA_RUN  :=
 else
 CONDA_RUN  := $(PIXI) run --
 endif
+
+# `make run|test SYSTEM_GPG=1` uses the system's gpg instead of the (newer)
+# one from the pixi env. Only the GnuPG tools are put first in PATH, through
+# a directory of symlinks: prepending e.g. /usr/bin itself would shadow the
+# env's python too. PATH is extended by an inner shell, as `pixi run` sets
+# its own.
+ifdef SYSTEM_GPG
+SYSTEM_GPG_DIR := $(CURDIR)/build/system-gpg
+GPG_RUN        := $(CONDA_RUN) sh -c 'PATH="$(SYSTEM_GPG_DIR):$$PATH" exec "$$@"' sh
+GPG_DEPS       := system-gpg-links
+else
+GPG_RUN        := $(CONDA_RUN)
+GPG_DEPS       :=
+endif
+
 SRC        := src
 LOCALE_DIR := src/pbnightingale/locale
 POT_FILE   := $(LOCALE_DIR)/pbnightingale.pot
@@ -59,7 +74,8 @@ TRANSLATE_STAMP := .translate.stamp
         clean translate force-translate new-lang compile-translations \
         update-icons dist srcdist docs docs-live docs-translate docs-stats \
         bump-major bump-minor bump-patch bump-set \
-        pypi-build publish-pypi verify-pypi publish-testpypi verify-testpypi
+        pypi-build publish-pypi verify-pypi publish-testpypi verify-testpypi \
+        system-gpg-links
 
 help: ## This help
 	@printf "$(B)$(C)PBNightingale — Development Tasks$(R)\n\n"
@@ -70,6 +86,8 @@ help: ## This help
 	@printf "\n$(Y)Variables:$(R)\n"
 	@printf "  $(G)NOCONDA$(R)        Bypass pixi wrapping; tools must be on PATH\n"
 	@printf "                 e.g. $(C)make test NOCONDA=1$(R)  or  $(C)export NOCONDA=1$(R)\n"
+	@printf "  $(G)SYSTEM_GPG$(R)     run/test: use the system's gpg, not the pixi env's\n"
+	@printf "                 e.g. $(C)make run SYSTEM_GPG=1$(R)\n"
 
 venv: ## Create/update the pixi environment from pyproject.toml (installs pixi if missing)
 	@if ! command -v pixi >/dev/null 2>&1 && [ ! -x "$(PIXI)" ]; then \
@@ -135,11 +153,23 @@ compile-translations: ## Compile the committed .po catalogues to .mo (no extract
 install: ## Register git hooks (the editable install is handled by `make venv`)
 	$(CONDA_RUN) pre-commit install
 
-run: compile-translations ## Launch PBNightingale from the pixi env  (usage: make run ARGS="--version")
-	$(CONDA_RUN) python -m pbnightingale $(ARGS)
+# Internal, see SYSTEM_GPG above.
+system-gpg-links:
+	@rm -rf "$(SYSTEM_GPG_DIR)" && mkdir -p "$(SYSTEM_GPG_DIR)"
+	@for tool in gpg gpgconf gpg-agent gpg-connect-agent; do \
+	    path=$$(command -v $$tool) || { echo "SYSTEM_GPG: $$tool not found in PATH" >&2; exit 1; }; \
+	    case "$$path" in */.pixi/*) \
+	        echo "SYSTEM_GPG: $$path is not the system's (run from outside a pixi shell)" >&2; exit 1;; \
+	    esac; \
+	    ln -s "$$path" "$(SYSTEM_GPG_DIR)/$$tool"; \
+	done
+	@"$(SYSTEM_GPG_DIR)/gpg" --version | head -n 1
 
-test: compile-translations ## Run test suite (usage: make run ARGS="tests/tests_something.py")
-	$(CONDA_RUN) pytest $(ARGS)
+run: compile-translations $(GPG_DEPS) ## Launch PBNightingale from the pixi env  (usage: make run ARGS="--version")
+	$(GPG_RUN) python -m pbnightingale $(ARGS)
+
+test: compile-translations $(GPG_DEPS) ## Run test suite (usage: make run ARGS="tests/tests_something.py")
+	$(GPG_RUN) pytest $(ARGS)
 
 coverage: ## Run test suite and open HTML coverage report
 	$(CONDA_RUN) pytest --cov-report=term-missing --cov-report=html
