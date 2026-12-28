@@ -22,6 +22,9 @@ msgstr ""
 msgid "language_name"
 msgstr "Français"
 
+msgid "unknown"
+msgstr "inconnue"
+
 msgid "About PBNightingale"
 msgstr "À propos de PBNightingale"
 
@@ -39,6 +42,9 @@ msgstr "Python :"
 
 msgid "PySide6:"
 msgstr "PySide6 :"
+
+msgid "GnuPG:"
+msgstr "GnuPG :"
 
 msgid "Activity (advanced)"
 msgstr "Activité (avancé)"

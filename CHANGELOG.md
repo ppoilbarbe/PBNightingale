@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- About dialog: shows the version of the GnuPG in use, or "unknown" if it
+  can't be determined
 - **CI**: failed jobs are re-run automatically when GitHub had no runner
   available (frequent with macOS arm64), up to 10 attempts in total.
 

@@ -67,6 +67,9 @@ class Ui_AboutDialog:
         self.lblPySideVersion = QLabel(dialog)
         form.addRow(bold(_("PySide6:")), self.lblPySideVersion)
 
+        self.lblGpgVersion = QLabel(dialog)
+        form.addRow(bold(_("GnuPG:")), self.lblGpgVersion)
+
         layout.addLayout(form)
 
         self.buttonBox = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, dialog)
