@@ -353,10 +353,16 @@ class NewKeyRequest:
 
 
 #: Valid values for GPGBackend.set_owner_trust()'s *trust* argument, in
-#: increasing order — gpg's own --quick-set-ownertrust keywords, verified
-#: empirically (its own error message on an invalid value doesn't list
-#: them).
+#: increasing order.
 OWNER_TRUST_LEVELS = ("undefined", "never", "marginal", "full", "ultimate")
+
+#: The numeric value of each level in gpg's --import-ownertrust format.
+_OWNER_TRUST_VALUES = {
+    level: value for value, level in enumerate(OWNER_TRUST_LEVELS, start=2)
+}
+
+#: Flag gpg stores alongside the ownertrust value for a disabled key.
+_OWNER_TRUST_DISABLED_FLAG = 128
 
 
 @dataclass(frozen=True)
@@ -980,8 +986,11 @@ class GPGBackend:
         return _clean_stderr(result)
 
     @property
-    def version(self) -> tuple[int, ...]:
-        """The version of the underlying ``gpg`` binary, e.g. ``(2, 4, 4)``."""
+    def version(self) -> tuple[int, ...] | None:
+        """The version of the underlying ``gpg`` binary, e.g. ``(2, 4, 4)``.
+
+        ``None`` if python-gnupg couldn't parse it from gpg's output.
+        """
         return self._gpg.version
 
     def list_keys(
@@ -1793,6 +1802,10 @@ class GPGBackend:
         purely local judgment call recorded in the trust database — no
         secret key or passphrase is involved at all.
 
+        Goes through ``--import-ownertrust``, not
+        ``--quick-set-ownertrust``: the latter only exists in recent GnuPG
+        versions (2.4.4 rejects it as an invalid option).
+
         Parameters
         ----------
         fingerprint
@@ -1809,8 +1822,16 @@ class GPGBackend:
         Raises
         ------
         GPGBackendError
-            If gpg failed to set the owner trust.
+            If *trust* is not a valid level, or if gpg failed to set the
+            owner trust.
         """
+        if trust not in _OWNER_TRUST_VALUES:
+            raise GPGBackendError(f"Invalid owner trust level: {trust}")
+        # The import overwrites the whole stored byte, "disabled" flag
+        # included: carry it over, or a disabled key would be re-enabled.
+        value = _OWNER_TRUST_VALUES[trust] | self._owner_trust_disabled_flag(
+            fingerprint
+        )
         result = _traced_run(
             [
                 self._gpg.gpgbinary,
@@ -1819,10 +1840,9 @@ class GPGBackend:
                 "--yes",
                 "--status-fd",
                 "2",
-                "--quick-set-ownertrust",
-                fingerprint,
-                trust,
+                "--import-ownertrust",
             ],
+            input=f"{fingerprint}:{value}:\n",
             capture_output=True,
             text=True,
             check=False,
@@ -1830,6 +1850,37 @@ class GPGBackend:
         if result.returncode != 0:
             raise GPGBackendError(result.stderr)
         return self._find_key(fingerprint)
+
+    def _owner_trust_disabled_flag(self, fingerprint: str) -> int:
+        """Return the "disabled" flag stored with a key's owner trust.
+
+        Returns
+        -------
+        :
+            ``_OWNER_TRUST_DISABLED_FLAG`` if the key is disabled, else 0.
+
+        Raises
+        ------
+        GPGBackendError
+            If gpg failed to export the owner trust values.
+        """
+        result = _traced_run(
+            [
+                self._gpg.gpgbinary,
+                *self._homedir_args(),
+                "--batch",
+                "--export-ownertrust",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise GPGBackendError(result.stderr)
+        for line in result.stdout.splitlines():
+            if line.startswith(f"{fingerprint}:"):
+                return int(line.split(":")[1]) & _OWNER_TRUST_DISABLED_FLAG
+        return 0
 
     def refresh_trust(self) -> None:
         """Recompute the web of trust for the whole keyring.

@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CI**: failed jobs are re-run automatically when GitHub had no runner
   available (frequent with macOS arm64), up to 10 attempts in total.
 
+### Fixed
+
+- Set owner trust: no longer fails with `invalid option
+  "--quick-set-ownertrust"` on GnuPG versions lacking that option (e.g.
+  2.4.4).
+
 ## [0.4.0](https://github.com/ppoilbarbe/PBNightingale/compare/v0.3.0...v0.4.0) - 2026-09-24
 
 ### Added

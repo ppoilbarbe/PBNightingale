@@ -1254,13 +1254,18 @@ which, per the above, is actually a perfectly effective default despite
 sounding like the "weakest" option.
 
 **Setting owner trust** (`GPGBackend.set_owner_trust()`) drives
-`--quick-set-ownertrust fpr <level>`. Unlike every other write operation
-in this module, it needs **no passphrase or secret key at all** — verified
+`--import-ownertrust`, feeding it a single `fpr:<value>:` line on stdin —
+not `--quick-set-ownertrust`, which only exists in recent GnuPG versions
+(2.4.4, still shipped by current distributions, rejects it as an invalid
+option; the test suite doesn't show it, since pixi provides a newer gpg).
+The import overwrites the whole stored byte, including the "key disabled"
+flag (128), so that flag is first read back through `--export-ownertrust`
+and carried over. Unlike every other write operation in this module, it needs **no passphrase or secret key at all** — verified
 empirically — since it only records a local judgment in the trust
-database, not a cryptographic operation. Valid `level` keywords
-(`OWNER_TRUST_LEVELS`, verified empirically since gpg's own error message
-for an invalid one doesn't list them): `undefined`, `never`, `marginal`,
-`full`, `ultimate`.
+database, not a cryptographic operation. Valid levels
+(`OWNER_TRUST_LEVELS`) are `undefined`, `never`, `marginal`, `full` and
+`ultimate`, mapped to gpg's values 2 to 6; any other is rejected before
+calling gpg.
 
 **Refreshing trust** (`GPGBackend.refresh_trust()`, wired to the
 previously-unimplemented `actionTrustRefresh`) drives `--check-trustdb`,

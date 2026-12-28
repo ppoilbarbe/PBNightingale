@@ -21,9 +21,8 @@ from pbnightingale.ui.gpg_worker import run_async
 from pbnightingale.ui.set_owner_trust_dialog_ui import Ui_SetOwnerTrustDialog
 
 # Maps gpg's single-letter ownertrust colon code (Key.owner_trust) back to
-# the keyword --quick-set-ownertrust itself expects — the inverse of what
-# GPGBackend.set_owner_trust() sends, needed here only to preselect the
-# combo box on the key's current value.
+# the keyword GPGBackend.set_owner_trust() expects, needed here only to
+# preselect the combo box on the key's current value.
 _TRUST_CODE_TO_KEYWORD = {
     "n": "never",
     "q": "undefined",

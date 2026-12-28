@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import time
 from datetime import date, datetime
 
@@ -987,6 +988,28 @@ def test_set_owner_trust_rejects_an_invalid_level(tmp_path):
 
     with pytest.raises(GPGBackendError):
         backend.set_owner_trust(key.fingerprint, "bogus")
+
+
+def test_set_owner_trust_keeps_a_disabled_key_disabled(tmp_path):
+    backend = GPGBackend(tmp_path / "home")
+    key = backend.generate_key(
+        NewKeyRequest(name="Owner Example", email="owner3@example.com", key_length=1024)
+    )
+    gpg = [backend._gpg.gpgbinary, "--homedir", backend._gpg.gnupghome, "--batch"]
+    subprocess.run(  # noqa: S603
+        [*gpg, "--import-ownertrust"],
+        input=f"{key.fingerprint}:{128 + 6}:\n",
+        text=True,
+        check=True,
+    )
+
+    updated = backend.set_owner_trust(key.fingerprint, "marginal")
+
+    assert updated.owner_trust == "m"
+    exported = subprocess.run(  # noqa: S603
+        [*gpg, "--export-ownertrust"], capture_output=True, text=True, check=True
+    ).stdout
+    assert f"{key.fingerprint}:{128 + 4}:" in exported
 
 
 def test_sign_key_raises_the_signed_keys_validity(tmp_path):
